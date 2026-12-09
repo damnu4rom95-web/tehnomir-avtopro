@@ -46,7 +46,14 @@ def main():
     print(f"Токен задан, длина {len(TOKEN)} символов")
     call("/test/connect", string="ok")
     print("Проверка соединения /test/connect прошла")
-    items = call("/price/getStockPrice")
+    try:
+        items = call("/price/getStockPrice")
+    except SystemExit as e:
+        print(e)
+        print("Проверяю, доступны ли файлы прайсов /price/priceFile:")
+        for store in call("/price/priceFile"):
+            print("  склад", store.get("store"), [i.get("format") for i in store.get("items", [])])
+        raise
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     written = 0
     with open(OUT, "w", newline="", encoding="utf-8") as f:
