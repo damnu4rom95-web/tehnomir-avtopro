@@ -3,10 +3,11 @@ import csv
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 
 API = "https://api.tehnomir.com.ua"
-TOKEN = os.environ["TEHNOMIR_TOKEN"]
+TOKEN = os.environ.get("TEHNOMIR_TOKEN", "").strip()
 MARKUP = float(os.environ.get("MARKUP_PERCENT") or 0)
 OUT = sys.argv[1] if len(sys.argv) > 1 else "out/avtopro.csv"
 
@@ -17,21 +18,34 @@ BRAND_MAP = {
 }
 
 
-def call(method):
-    body = json.dumps({"apiToken": TOKEN}).encode()
+def call(method, **params):
+    body = json.dumps({"apiToken": TOKEN, **params}).encode()
     req = urllib.request.Request(
         API + method,
         data=body,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0 (compatible; tehnomir-avtopro-feed/1.0)",
+        },
     )
-    with urllib.request.urlopen(req, timeout=600) as r:
-        data = json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as e:
+        text = e.read().decode("utf-8", "replace")[:800]
+        sys.exit(f"Ошибка API {method}: HTTP {e.code}. Ответ сервера: {text}")
     if not data.get("success"):
         sys.exit(f"Ошибка API {method}: {str(data)[:500]}")
     return data["data"]
 
 
 def main():
+    if not TOKEN:
+        sys.exit("Секрет TEHNOMIR_TOKEN пустой или не задан")
+    print(f"Токен задан, длина {len(TOKEN)} символов")
+    call("/test/connect", string="ok")
+    print("Проверка соединения /test/connect прошла")
     items = call("/price/getStockPrice")
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     written = 0
