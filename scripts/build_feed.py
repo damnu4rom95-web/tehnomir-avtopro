@@ -70,6 +70,8 @@ def main():
             desc = (it.get("descriptionRus") or "").strip()
             w.writerow([brand, code, f"{price * (1 + MARKUP / 100):.2f}", qty, desc])
             written += 1
+    from collections import Counter
+    print("Валюты в API:", dict(Counter(it.get("currency") for it in items)))
     print(f"Позиций в API: {len(items)}, записано в {OUT}: {written}")
     if written == 0:
         sys.exit("Прайс пустой, публиковать нечего")
