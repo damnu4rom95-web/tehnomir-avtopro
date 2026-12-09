@@ -24,7 +24,7 @@ jobs:
       - name: Получить склад и собрать прайс
         env:
           TEHNOMIR_TOKEN: ${{ secrets.TEHNOMIR_TOKEN }}
-          MARKUP_PERCENT: ${{ vars.MARKUP_PERCENT }}
+          MARKUP_PERCENT: ${{ vars.MARKUP_PERCENT || '15' }}
         run: python scripts/build_feed.py out/avtopro.csv
 
       - name: Опубликовать в ветку feed

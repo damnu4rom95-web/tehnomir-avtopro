@@ -9,4 +9,4 @@ https://raw.githubusercontent.com/damnu4rom95-web/tehnomir-avtopro/feed/avtopro.
 
 Настройки (Settings → Secrets and variables → Actions):
 - секрет `TEHNOMIR_TOKEN` — токен API Техномира;
-- переменная `MARKUP_PERCENT` — наценка в процентах (необязательно).
+- переменная `MARKUP_PERCENT` — наценка в процентах. Если не задана, берётся 15%.
