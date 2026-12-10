@@ -25,6 +25,7 @@ jobs:
         env:
           TEHNOMIR_TOKEN: ${{ secrets.TEHNOMIR_TOKEN }}
           MARKUP_PERCENT: ${{ vars.MARKUP_PERCENT || '15' }}
+          MIN_PRICE: ${{ vars.MIN_PRICE || '20' }}
         run: python scripts/build_feed.py out/avtopro.csv
 
       - name: Опубликовать в ветку feed
