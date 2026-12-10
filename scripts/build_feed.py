@@ -2,6 +2,7 @@
 import csv
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -16,6 +17,36 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else "out/avtopro.csv"
 BRAND_MAP = {
     # "НАЗВАНИЕ У ТЕХНОМИРА": "НАЗВАНИЕ В КАТАЛОГЕ АВТОПРО",
 }
+
+
+# Бренды, которые Автопро считает одним производителем (по ним он находит дубликаты).
+# Первый в группе — основной. Дополняйте, если Автопро снова покажет дубликаты.
+BRAND_GROUPS = [
+    ["HYUNDAI", "KIA", "MOBIS", "GENESIS"],
+    ["VAG", "VW", "VOLKSWAGEN", "AUDI", "SKODA", "SEAT"],
+    ["CHRYSLER", "MOPAR PARTS", "MOPAR", "DODGE", "JEEP"],
+    ["TOYOTA", "LEXUS"],
+    ["HONDA", "ACURA"],
+    ["NISSAN", "INFINITI"],
+    ["KNECHT", "MAHLE"],
+    ["CONTINENTAL", "CONTITECH"],
+    ["AC_DELCO", "GENERAL MOTORS", "GM"],
+    ["HI-Q", "SANGSIN"],
+    ["NTN", "SNR"],
+]
+
+
+def norm(s):
+    """Как Автопро сравнивает бренд и код: без регистра, пробелов, дефисов и точек."""
+    return re.sub(r"[^0-9A-ZА-ЯЁІЇЄ]", "", s.upper())
+
+
+SYNONYMS = {norm(b): norm(g[0]) for g in BRAND_GROUPS for b in g}
+
+
+def dup_key(brand, code):
+    b = norm(brand)
+    return SYNONYMS.get(b, b), norm(code)
 
 
 def call(method, **params):
@@ -54,20 +85,30 @@ def main():
         for store in call("/price/priceFile"):
             print("  склад", store.get("store"), [i.get("format") for i in store.get("items", [])])
         raise
+    # Одна позиция может прийти несколько раз (разные написания бренда, синонимы).
+    # Оставляем строку с самой низкой ценой, при равной цене — с большим остатком.
+    best = {}
+    candidates = 0
+    for it in items:
+        qty = int(it.get("quantity") or 0)
+        price = float(it.get("priceForRemote") or it.get("price") or 0)
+        if qty <= 0 or price <= 0:
+            continue
+        candidates += 1
+        brand = (it.get("brand") or "").strip()
+        brand = BRAND_MAP.get(brand.upper(), brand)
+        code = (it.get("code") or "").strip()
+        desc = (it.get("descriptionRus") or "").strip()
+        k = dup_key(brand, code)
+        if k not in best or (price, -qty) < (best[k][2], -best[k][3]):
+            best[k] = (brand, code, price, qty, desc)
+    print(f"Убрано дубликатов: {candidates - len(best)}")
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     written = 0
     with open(OUT, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter=";")
         # Без строки заголовков: Автопро просит убрать из прайса всё, кроме данных.
-        for it in items:
-            qty = int(it.get("quantity") or 0)
-            price = float(it.get("priceForRemote") or it.get("price") or 0)
-            if qty <= 0 or price <= 0:
-                continue
-            brand = (it.get("brand") or "").strip()
-            brand = BRAND_MAP.get(brand.upper(), brand)
-            code = (it.get("code") or "").strip()
-            desc = (it.get("descriptionRus") or "").strip()
+        for brand, code, price, qty, desc in best.values():
             w.writerow([brand, code, f"{price * (1 + MARKUP / 100):.2f}", qty, desc])
             written += 1
     from collections import Counter
