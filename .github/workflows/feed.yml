@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: '0 7 * * *'
       timezone: 'Europe/Kyiv'
+    # Запасной запуск без часового пояса: 05:00 UTC = 7:00 по Киеву зимой, 8:00 летом
+    - cron: '0 5 * * *'
   workflow_dispatch:
 
 permissions:
